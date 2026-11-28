@@ -5,7 +5,7 @@ const assert = require("assert")
 
 const source = fs.readFileSync(path.join(__dirname, "..", "ui", "Shortcut.js"), "utf8")
   .replace(/^\.pragma library\s*/, "")
-const Shortcut = new Function(source + "\nreturn { KEYS, BEGIN, END, COMMAND, block, find, status, apply }")()
+const Shortcut = new Function(source + "\nreturn { KEYS, BEGIN, END, COMMAND, block, find, status, apply, remove }")()
 
 const block = Shortcut.block()
 assert.ok(block.indexOf(Shortcut.BEGIN) === 0)
@@ -56,4 +56,12 @@ assert.ok(reclaimed.trimEnd().endsWith(Shortcut.END))
 assert.strictEqual(Shortcut.status(Shortcut.apply("")), "installed")
 assert.strictEqual(Shortcut.apply("").trim(), block)
 
+
+// Turning the switch off takes the block out and leaves the rest as it was.
+assert.strictEqual(Shortcut.remove("-- my bindings\n"), "-- my bindings\n")
+assert.strictEqual(Shortcut.remove(once), "-- my bindings\n")
+assert.strictEqual(Shortcut.remove(block + "\n"), "")
+const middle = "-- top\n\n" + block + "\n\n-- bottom\n"
+assert.strictEqual(Shortcut.remove(middle), "-- top\n\n-- bottom\n")
+assert.strictEqual(Shortcut.status(Shortcut.remove(once)), "missing")
 console.log("shortcut.test.js: ok")

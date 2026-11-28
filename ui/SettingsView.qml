@@ -129,6 +129,53 @@ Column {
     onActioned: view.service.installCava()
   }
 
+  // Sonus rewrites EasyEffects' own settings for this, so it waits to be
+  // asked, and only shows where EasyEffects is installed.
+  SwitchRow {
+    visible: !!view.service && view.service.easyeffectsInstalled
+    icon: Glyphs.sliders
+    label: "Manage EasyEffects"
+    hint: "Stops it pulling apps out of their channels and EQ-ing the mix twice. Changes EasyEffects' settings."
+    checked: !!view.service && view.service.easyeffects
+    foreground: view.host.fg
+    fontFamily: view.host.fontFamily
+    onToggled: view.service.setEasyeffects(!view.service.easyeffects)
+  }
+
+  PanelSeparator { foreground: view.host.fg }
+
+  SectionHeader {
+    icon: Glyphs.palette
+    title: "COLOURS"
+    foreground: view.host.fg
+    fontFamily: view.host.fontFamily
+  }
+
+  Column {
+    width: parent.width
+    spacing: Style.space(6)
+
+    Seg {
+      options: [
+        { value: "rooms", label: "Rooms", hint: "Each room in its own colour from the theme" },
+        { value: "theme", label: "Theme", hint: "Every room in the theme's accent, like Omarchy's panels" }
+      ]
+      value: view.service ? view.service.colors : "rooms"
+      foreground: view.host.fg
+      fontFamily: view.host.fontFamily
+      onPicked: function(value) { view.service.setColors(value) }
+    }
+
+    Caption {
+      width: parent.width
+      foreground: view.host.fg
+      fontFamily: view.host.fontFamily
+      text: view.service && view.service.colors === "theme"
+        ? "Every room takes the theme's accent colour."
+        : "Devices blue, Game green, Chat cyan, Media magenta, Aux yellow, from the theme's palette."
+    }
+  }
+
   PanelSeparator { foreground: view.host.fg }
 
   SectionHeader {
@@ -138,67 +185,18 @@ Column {
     fontFamily: view.host.fontFamily
   }
 
-  // The chord, as the key it is. Sonus writes the bind itself, so all this
-  // says is whether that has happened yet.
-  Item {
-    readonly property bool bound: !!view.service && view.service.shortcutStatus === "installed"
-    width: parent.width
-    implicitHeight: Math.max(chord.height, shortcutLine.implicitHeight)
-
-    Glyph {
-      id: shortcutIcon
-      anchors.left: parent.left
-      anchors.leftMargin: Style.space(8)
-      anchors.verticalCenter: parent.verticalCenter
-      width: Style.space(22)
-      icon: Glyphs.keyboard
-      size: Style.font.title
-      color: view.host.fg
-      fontFamily: view.host.fontFamily
-    }
-
-    MonoText {
-      step: "body"
-      fontFamily: view.host.fontFamily
-      id: shortcutLine
-      anchors.left: shortcutIcon.right
-      anchors.leftMargin: Style.space(10)
-      anchors.right: chord.left
-      anchors.rightMargin: Style.space(8)
-      anchors.verticalCenter: parent.verticalCenter
-      wrapMode: Text.Wrap
-      textFormat: Text.PlainText
-      text: parent.bound ? "Opens this panel" : "Setting up the bind"
-      color: parent.bound ? view.host.fg : view.host.dim
-    }
-
-    CursorSurface {
-      id: chord
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      width: chordText.implicitWidth + Style.space(12)
-      height: chordText.implicitHeight + Style.space(6)
-      bordered: true
-      foreground: view.host.fg
-
-      MonoText {
-        step: "small"
-        fontFamily: view.host.fontFamily
-        id: chordText
-        anchors.centerIn: parent
-        textFormat: Text.PlainText
-        text: "Ctrl+Alt+V"
-        color: view.host.fg
-      }
-
-      HoverHandler { id: chordHover }
-
-      PanelToolTip {
-        visible: chordHover.hovered
-        text: "Kept bound in ~/.config/hypr/bindings.lua"
-        fontFamily: view.host.fontFamily
-      }
-    }
+  // The bind lives in the person's own Hyprland config, so it is there
+  // only while this is on.
+  SwitchRow {
+    icon: Glyphs.keyboard
+    label: "Ctrl+Alt+V opens Sonus"
+    hint: view.service && view.service.shortcut === true && view.service.shortcutStatus !== "installed"
+      ? "Writing the bind…"
+      : "Adds the bind to ~/.config/hypr/bindings.lua, in place of anything else on those keys"
+    checked: !!view.service && view.service.shortcut === true
+    foreground: view.host.fg
+    fontFamily: view.host.fontFamily
+    onToggled: view.service.setShortcut(view.service.shortcut !== true)
   }
 
   PanelSeparator { foreground: view.host.fg }

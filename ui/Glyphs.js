@@ -40,6 +40,7 @@ var download = g(0xF01DA)
 var alert = g(0xF0026)
 var info = g(0xF02FD)
 var keyboard = g(0xF030C)
+var palette = g(0xF03D8)
 var update = g(0xF06B0)
 
 // The engine's coarse device shapes (profiles.device_form) as icons.

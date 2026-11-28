@@ -113,6 +113,7 @@ var GLYPH_PIXELS = [
   [0xF0026, "warning-diamond"],
   [0xF02FD, "circle-info"],
   [0xF030C, "keyboard"],
+  [0xF03D8, "colors-swatch"], // palette
   [0xF06B0, "download"]       // update
 ]
 
@@ -277,6 +278,17 @@ function roomToneHex(name, palette, foreground) {
   var base = own && saturation(own) >= 0.3 ? own : hexRgb(TONE_HUES[name] || TONE_HUES.green)
   var k = 0.3
   return rgbHex({ r: base.r + (fg.r - base.r) * k, g: base.g + (fg.g - base.g) * k, b: base.b + (fg.b - base.b) * k })
+}
+
+// A room's colour under the Colours setting. "rooms" gives each room its
+// tone; "theme" gives every room the theme's accent, as Omarchy's own panels
+// use it, and leaves the title room and the apps that skip the channels in
+// the text colour as before.
+function toneHex(name, mode, palette, foreground, accent) {
+  if (mode !== "theme") return roomToneHex(name, palette, foreground)
+  var fg = hexRgb(foreground) || { r: 0.8, g: 0.8, b: 0.8 }
+  if (!name) return rgbHex(fg)
+  return rgbHex(hexRgb(accent) || fg)
 }
 
 // ------------------------------------------------------------ block face

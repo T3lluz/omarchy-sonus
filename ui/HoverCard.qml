@@ -19,8 +19,9 @@ PopupWindow {
   property var rows: []
   // A line under the rows: an update waiting, something the engine says.
   property string note: ""
-  // The panel's room colours (Model.roomToneHex) and the bar's figures' unit.
+  // The panel's room colours (Model.toneHex) and the bar's figures' unit.
   property var palette: ({})
+  property string colorMode: "rooms"
   property int unit: 2
   property string fontFamily: Style.font.family
   // The card takes the width its longest name needs on one line, between
@@ -53,7 +54,7 @@ PopupWindow {
   onScaleReadyChanged: if (scaleReady) Qt.callLater(function() { if (card.scaleReady) card.revealed = true })
 
   function toneOf(name) {
-    return Qt.color(Model.roomToneHex(name, palette, String(foreground)))
+    return Qt.color(Model.toneHex(name, colorMode, palette, String(foreground), String(Commons.Color.accent)))
   }
 
   anchor {

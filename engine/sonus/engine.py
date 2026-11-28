@@ -88,6 +88,8 @@ class Engine:
         self.plugin_dir = plugin_dir
         self.plugin_id = plugin_id
         self.settings = load_settings()
+        # Found on the first setup; Settings offers its switch only then.
+        self.effects_installed = False
         self.eqs = eqmod.load_all(self.settings, SINK_KEYS)
         self.profiles = profiles.load(self.settings)
         active = self.settings.get("active_profile") or ""
@@ -145,6 +147,11 @@ class Engine:
                 "eq": {key: state.to_dict() for key, state in self.eqs.items()},
                 "manageGraph": bool(self.settings.get("manage_graph", True)),
                 "visualizer": bool(self.settings.get("visualizer", True)),
+                "colors": "theme" if self.settings.get("colors") == "theme" else "rooms",
+                # None until the panel has looked for a bind an older Sonus wrote.
+                "shortcut": self.settings.get("shortcut"),
+                "easyeffects": bool(self.settings.get("easyeffects")),
+                "easyeffectsInstalled": self.effects_installed,
                 "pos": self.settings.get("panel_pos"),
             })
 
@@ -187,14 +194,40 @@ class Engine:
         if self.legacy:
             # Retried by poll_once once the desktop app is gone.
             return
+        found = effects.installed()
+        if found != self.effects_installed:
+            self.effects_installed = found
+            self.emit_config()
         if self.manage():
             self.last_graph_try = time.monotonic()
             if not self.graph.start(self.eqs) and self.graph.error:
                 self.notice(f"Virtual channels: {self.graph.error}", error=True)
-            effects.ensure_passthrough()
-            effects.ensure_manual_routing()
+            self.tame_effects()
         self.setup_done = True
         self._wake.set()
+
+    def effects_allowed(self) -> bool:
+        """Whether Sonus may change EasyEffects' settings. Off until the
+        person says so in Settings, since it rewrites EasyEffects' own config.
+        A machine where an older Sonus already turned the grab off counts as
+        having said yes."""
+        with self._state_lock:
+            value = self.settings.get("easyeffects")
+        if value is None:
+            value = effects.installed() and effects.process_all_disabled()
+            with self._state_lock:
+                self.settings["easyeffects"] = bool(value)
+            self.persist()
+            self.emit_config()
+        return bool(value)
+
+    def tame_effects(self) -> None:
+        """Keep EasyEffects from EQ-ing the mix twice and from pulling apps
+        out of their channels, once Settings allows it."""
+        if not self.effects_allowed():
+            return
+        effects.ensure_passthrough()
+        effects.ensure_manual_routing()
 
     def watch_graph(self, snap: pipewire.Snapshot) -> None:
         """Bring the channels back if something took them down (a PipeWire
@@ -514,6 +547,8 @@ class Engine:
     def _adopt_disk_settings(self, _snap: pipewire.Snapshot) -> None:
         """The desktop app just quit. Take the curves it wrote, and don't stomp them."""
         self.settings = load_settings()
+        # Found on the first setup; Settings offers its switch only then.
+        self.effects_installed = False
         self.eqs = eqmod.load_all(self.settings, SINK_KEYS)
         self.profiles = profiles.load(self.settings)
         self.eq_applied.clear()
@@ -645,6 +680,23 @@ class Engine:
                 self.settings["visualizer"] = bool(value)
             self.persist()
             self.emit_cava()
+        elif key == "colors":
+            with self._state_lock:
+                self.settings["colors"] = "theme" if value == "theme" else "rooms"
+            self.persist()
+            self.emit_config()
+        elif key == "shortcut":
+            with self._state_lock:
+                self.settings["shortcut"] = bool(value)
+            self.persist()
+            self.emit_config()
+        elif key == "easyeffects":
+            with self._state_lock:
+                self.settings["easyeffects"] = bool(value)
+            self.persist()
+            self.emit_config()
+            if value and self.manage():
+                self._pool.submit(self.tame_effects)
         elif key == "panel_pos":
             with self._state_lock:
                 self.settings["panel_pos"] = value if isinstance(value, dict) else None

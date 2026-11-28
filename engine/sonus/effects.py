@@ -1,6 +1,7 @@
 """EasyEffects integration, ported from the Sonus desktop app.
 
-Three jobs:
+Three jobs. The last two change EasyEffects' own settings, so the engine
+runs them only while the "Manage EasyEffects" setting is on:
 
 * Report whether EasyEffects is installed/up. When it runs,
   the category mix lands in easyeffects_sink so extra device-wide effects
@@ -17,7 +18,7 @@ Three jobs:
   unassigned apps on easyeffects_sink so post-mix effects keep applying.
   EasyEffects reads its config at startup only, so the one-time flip needs a
   graceful restart (quit via its own CLI, which saves state, then relaunch
-  hidden) when it is running — after that, assignments never restart it.
+  hidden) when it is running. After that, assignments never restart it.
 """
 
 from __future__ import annotations

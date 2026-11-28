@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.t3lluz.sonus",
   "name": "Sonus",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "author": "fredde",
   "license": "MIT",
-  "description": "Sonar-style volume mixer for PipeWire: output and input device pickers, per-device volume and EQ, and Game, Chat, Media and Aux channels you drag apps between.",
+  "description": "PipeWire mixer in the bar: output and input pickers, Game, Chat, Media and Aux channels you drag apps between, and a 10-band EQ kept per output device.",
   "homepage": "https://github.com/T3lluz/omarchy-sonus",
   "kinds": [
     "service",
@@ -17,7 +17,7 @@
   },
   "barWidget": {
     "displayName": "Sonus",
-    "description": "Output, input, channel faders and per-device EQ. Scroll for volume, middle-click to mute, right-click for settings.",
+    "description": "Output, input, channel faders and EQ. Scroll for volume, middle-click to mute, right-click for settings.",
     "category": "Media",
     "allowMultiple": false,
     "defaultSection": "right",

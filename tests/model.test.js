@@ -10,7 +10,7 @@ function load(file, names) {
 
 const Model = load("Model.js", ["hasLevel", "percentOf", "CHANNEL_PIXELS", "channelPixel", "DEVICE_PIXELS", "devicePixel",
   "levelPixel", "markFor", "UI_PIXELS", "GLYPH_PIXELS", "PIXEL_GLYPHS", "pixelFor",
-  "KEY_TONES", "toneName", "parsePalette", "contrast", "TONE_HUES", "hexRgb", "roomToneHex", "bigDigits",
+  "KEY_TONES", "toneName", "parsePalette", "contrast", "TONE_HUES", "hexRgb", "roomToneHex", "toneHex", "bigDigits",
   "PIXEL_FONT", "pixelText", "drawable", "meterCells", "METER", "faderValue", "monoCell", "monoAdvance", "monoColumns", "wrapName",
   "scramble", "hoverRows", "LOGO_KNOBS", "LOGO_DOWN", "logoGrid", "gridRects", "sonusLogo", "logoKnobs", "revealLine", "SPECTRUM", "spectrumFrame"])
 const { icons } = load("Pixels.js", ["icons"])
@@ -126,6 +126,15 @@ assert.strictEqual(Model.roomToneHex("blue", grey, "#ffffff"), Model.roomToneHex
 // Each channel its own tone.
 assert.strictEqual(new Set(["game", "chat", "media", "aux"].map(Model.toneName)).size, 4)
 assert.ok(Model.contrast({ r: 1, g: 1, b: 1 }, { r: 0, g: 0, b: 0 }) > 20)
+// Colours on Theme: every room in the accent, the toneless ones in the text
+// colour; on Rooms (or anything else) the room tones as before.
+for (const key of ["master", "input", "game", "chat", "media", "aux"]) {
+  assert.strictEqual(Model.toneHex(Model.toneName(key), "theme", tokyo, "#c0caf5", "#ff9e64"), "#ff9e64", key)
+  assert.strictEqual(Model.toneHex(Model.toneName(key), "rooms", tokyo, "#c0caf5", "#ff9e64"),
+    Model.roomToneHex(Model.toneName(key), tokyo, "#c0caf5"), key)
+}
+assert.strictEqual(Model.toneHex("", "theme", tokyo, "#c0caf5", "#ff9e64"), "#c0caf5")
+assert.strictEqual(Model.toneHex("blue", "theme", {}, "#c0caf5", "not a colour"), "#c0caf5")
 
 // The block face: three rows, every digit the same width, unknown as a dash.
 for (const n of ["0", "7", "18", "100", "--"]) {

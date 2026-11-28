@@ -39,6 +39,7 @@ ICONS = [
     # The panel's buttons and the kit's glyphs.
     "chevron-down", "chevron-up", "settings-cog", "arrow-left", "check",
     "close", "reload", "download", "warning-diamond", "circle-info", "keyboard",
+    "colors-swatch",
 ]
 
 # Drawn here on a 12-cell grid (each cell two units), in Pixelarticons'

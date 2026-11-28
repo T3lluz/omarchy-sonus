@@ -207,7 +207,12 @@ Scope {
       eqs = next
       manageGraph = msg.manageGraph !== false
       visualizer = msg.visualizer !== false
+      colors = msg.colors === "theme" ? "theme" : "rooms"
+      shortcut = msg.shortcut === true ? true : msg.shortcut === false ? false : null
+      easyeffects = msg.easyeffects === true
+      easyeffectsInstalled = msg.easyeffectsInstalled === true
       configLoaded = true
+      ensureShortcut()
     } else if (msg.type === "cava") {
       cavaInstalled = msg.installed === true
       cavaInstalling = msg.installing === true
@@ -357,6 +362,24 @@ Scope {
     send({ cmd: "setting", key: "visualizer", value: value })
   }
 
+  // "rooms": each room in a colour of its own. "theme": every room in the
+  // theme's accent, like Omarchy's own panels.
+  property string colors: "rooms"
+
+  function setColors(value) {
+    colors = value === "theme" ? "theme" : "rooms"
+    send({ cmd: "setting", key: "colors", value: colors })
+  }
+
+  // Sonus changes EasyEffects' settings only once this is on.
+  property bool easyeffects: false
+  property bool easyeffectsInstalled: false
+
+  function setEasyeffects(value) {
+    easyeffects = value
+    send({ cmd: "setting", key: "easyeffects", value: value })
+  }
+
   function installCava() {
     if (cavaInstalling) return
     cavaInstalling = true
@@ -407,8 +430,10 @@ Scope {
 
   // ---- Ctrl+Alt+V -------------------------------------------------------------
   // Hyprland keeps an older bind for the same keys unless you unbind first, so
-  // the marked block always unbinds before it binds. Writing it here means the
-  // chord opens Sonus on any machine that has the plugin, without a manual edit.
+  // the marked block always unbinds before it binds. The bind goes into the
+  // person's own bindings.lua, so it is there only while the Settings switch
+  // is on. It starts off, except where an older Sonus already wrote the
+  // block: that machine keeps it.
 
   readonly property string bindingsPath: {
     var home = Quickshell.env("HOME") || ""
@@ -417,10 +442,22 @@ Scope {
   property string bindingsText: ""
   property bool bindingsKnown: false
   property string shortcutStatus: "missing"
+  // true, false, or null before the first choice.
+  property var shortcut: null
+
+  function setShortcut(value) {
+    shortcut = value
+    send({ cmd: "setting", key: "shortcut", value: value })
+    ensureShortcut()
+  }
 
   function ensureShortcut() {
-    if (!bindingsKnown || !bindingsPath) return
-    var next = Shortcut.apply(bindingsText)
+    if (!bindingsKnown || !bindingsPath || !configLoaded) return
+    if (shortcut === null) {
+      setShortcut(Shortcut.find(bindingsText) !== null)
+      return
+    }
+    var next = shortcut ? Shortcut.apply(bindingsText) : Shortcut.remove(bindingsText)
     shortcutStatus = Shortcut.status(next)
     if (next === bindingsText) return
     bindingsText = next
@@ -440,7 +477,7 @@ Scope {
       root.ensureShortcut()
     }
     onLoadFailed: function(error) {
-      // No file yet: still claim the chord so a fresh Omarchy install gets it.
+      // No file yet: the switch can still write one.
       root.bindingsText = ""
       root.bindingsKnown = error === FileViewError.FileNotFound
       if (root.bindingsKnown) root.ensureShortcut()

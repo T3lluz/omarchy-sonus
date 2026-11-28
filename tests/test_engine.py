@@ -235,6 +235,44 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(str(config.SETTINGS_PATH).startswith(_config_home))
 
 
+class EasyEffectsConsentTest(unittest.TestCase):
+    """EasyEffects' settings change only once the Settings switch is on."""
+
+    def _engine(self, value):
+        import threading
+        from types import SimpleNamespace
+        from sonus import engine
+        fake = SimpleNamespace(settings={} if value is None else {"easyeffects": value},
+                               _state_lock=threading.RLock(),
+                               persist=mock.Mock(), emit_config=mock.Mock())
+        fake.effects_allowed = lambda: engine.Engine.effects_allowed(fake)
+        return engine, fake
+
+    def test_off_leaves_easyeffects_alone(self):
+        engine, fake = self._engine(False)
+        with mock.patch.object(engine.effects, "ensure_passthrough") as passthrough, \
+                mock.patch.object(engine.effects, "ensure_manual_routing") as routing:
+            engine.Engine.tame_effects(fake)
+        passthrough.assert_not_called()
+        routing.assert_not_called()
+
+    def test_on_tames_it(self):
+        engine, fake = self._engine(True)
+        with mock.patch.object(engine.effects, "ensure_passthrough") as passthrough, \
+                mock.patch.object(engine.effects, "ensure_manual_routing") as routing:
+            engine.Engine.tame_effects(fake)
+        passthrough.assert_called_once()
+        routing.assert_called_once()
+
+    def test_unset_follows_what_an_older_sonus_did(self):
+        for installed, disabled, expected in ((False, False, False), (True, False, False), (True, True, True)):
+            engine, fake = self._engine(None)
+            with mock.patch.object(engine.effects, "installed", return_value=installed), \
+                    mock.patch.object(engine.effects, "process_all_disabled", return_value=disabled):
+                self.assertEqual(engine.Engine.effects_allowed(fake), expected)
+            self.assertEqual(fake.settings["easyeffects"], expected)
+
+
 def _git(cwd, *args):
     subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True,
                    env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",

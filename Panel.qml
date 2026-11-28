@@ -110,12 +110,14 @@ Panel {
     onLoaded: root.palette = Model.parsePalette(text())
   }
 
-  // A room's colour (Model.roomToneHex): the theme's colour of that name, or
-  // the tone's own hue where the theme's is a grey, softened toward the text
-  // colour. The text colour where it would still read too faint. Only the
-  // panel and the hover card take these; the bar keeps the bar's colours.
+  // A room's colour (Model.toneHex). With Colours on Rooms: the theme's
+  // colour of that name, or the tone's own hue where the theme's is a grey,
+  // softened toward the text colour. On Theme: the theme's accent. The text
+  // colour where either would read too faint. Only the panel and the hover
+  // card take these; the bar keeps the bar's colours.
+  readonly property string colorMode: service ? service.colors : "rooms"
   function toneOf(name) {
-    var c = Qt.color(Model.roomToneHex(name, palette, String(fg)))
+    var c = Qt.color(Model.toneHex(name, colorMode, palette, String(fg), String(Commons.Color.accent)))
     return Model.contrast(c, Commons.Color.background) >= 2.6 ? c : fg
   }
 
@@ -770,6 +772,7 @@ Panel {
     rows: root.hoverRows
     note: root.hoverNote
     palette: root.palette
+    colorMode: root.colorMode
     unit: root.pixelUnit
     fontFamily: root.fontFamily
   }
