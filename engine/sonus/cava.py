@@ -10,6 +10,11 @@ prompt is a no for good: only the settings page's Install button asks again.
 
 pacman runs in a transient unit of its own, so a shell restart in the middle
 does not end it, and the next engine finds cava there.
+
+Every program on the way to root runs from its fixed path, never one looked up
+on the user's PATH, and the user's PATH is not handed on: pkexec resolves a bare
+`pacman` on the caller's PATH, so a `pacman` dropped in a user-writable
+directory early on it would run as root once the user accepts the prompt.
 """
 
 from __future__ import annotations
@@ -24,6 +29,13 @@ from pathlib import Path
 
 PACKAGE = "cava"
 UNIT = "sonus-cava-install"
+# Where Arch keeps them, all root-owned. /bin and /sbin are links to /usr/bin.
+PKEXEC = "/usr/bin/pkexec"
+PACMAN = "/usr/bin/pacman"
+SYSTEMD_RUN = "/usr/bin/systemd-run"
+SYSTEMCTL = "/usr/bin/systemctl"
+# The only PATH the install sees.
+SAFE_PATH = "/usr/bin"
 # pacman downloads cava and its few libraries; past this, something hangs.
 INSTALL_LIMIT = 900.0
 # pkexec's own exit codes for a closed or refused prompt. 127 is also what it
@@ -132,9 +144,13 @@ def forget_decline() -> None:
         write_state(state)
 
 
+def _usable(path: str) -> bool:
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
 def _systemctl(*args: str) -> str:
     try:
-        done = subprocess.run(["systemctl", "--user", *args], capture_output=True,
+        done = subprocess.run([SYSTEMCTL, "--user", *args], capture_output=True,
                               text=True, timeout=5.0, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -143,7 +159,7 @@ def _systemctl(*args: str) -> str:
 
 def running() -> bool:
     """An install another engine started is still going."""
-    return shutil.which("systemctl") is not None and _systemctl("is-active", UNIT) in ("active", "activating")
+    return _usable(SYSTEMCTL) and _systemctl("is-active", UNIT) in ("active", "activating")
 
 
 def wait_running(limit: float = INSTALL_LIMIT) -> None:
@@ -165,24 +181,24 @@ def install() -> Result:
     """Install cava and wait for it."""
     if installed():
         return Result(True)
-    if shutil.which("pacman") is None:
+    if not _usable(PACMAN):
         return Result(False, NOT_RUN, message="Install cava with your package manager")
-    if shutil.which("pkexec") is None:
+    if not _usable(PKEXEC):
         return Result(False, NOT_RUN, message="pkexec is missing, so install cava with pacman")
     if running():
         wait_running()
         return Result(True) if installed() else Result(False, NOT_RUN, message=failure(1))
-    command = ["pkexec", "pacman", "-S", "--needed", "--noconfirm", PACKAGE]
+    command = [PKEXEC, PACMAN, "-S", "--needed", "--noconfirm", PACKAGE]
     code, err = -1, ""
-    if shutil.which("systemd-run"):
+    if _usable(SYSTEMD_RUN):
         _systemctl("reset-failed", UNIT)
         try:
             # --pipe hands pkexec's stderr back, to tell a missing polkit agent
             # from a closed prompt; both exit 127.
             done = subprocess.run(
-                ["systemd-run", "--user", "--quiet", "--collect", "--wait", "--pipe", f"--unit={UNIT}",
+                [SYSTEMD_RUN, "--user", "--quiet", "--collect", "--wait", "--pipe", f"--unit={UNIT}",
                  "--description=Install cava for the Sonus visualizer",
-                 f"--setenv=PATH={os.environ.get('PATH', '/usr/bin')}", *command],
+                 f"--setenv=PATH={SAFE_PATH}", *command],
                 capture_output=True, text=True, timeout=INSTALL_LIMIT, stdin=subprocess.DEVNULL,
             )
             code, err = done.returncode, done.stderr or ""
@@ -193,7 +209,7 @@ def install() -> Result:
     if code == -1:
         try:
             done = subprocess.run(command, capture_output=True, text=True, timeout=INSTALL_LIMIT,
-                                  stdin=subprocess.DEVNULL)
+                                  stdin=subprocess.DEVNULL, env={**os.environ, "PATH": SAFE_PATH})
             code, err = done.returncode, done.stderr or ""
         except (OSError, subprocess.SubprocessError):
             code = 1

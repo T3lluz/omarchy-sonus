@@ -4,7 +4,7 @@
   <p>A PipeWire mixer that drops down from the Omarchy bar. Output and input,<br/>
   four channels you drag apps between, and a 10-band EQ that follows each device.</p>
   <p>
-    <img alt="Version" src="https://img.shields.io/badge/v1.13.0-7cbbe9?label=version&labelColor=101315" />
+    <img alt="Version" src="https://img.shields.io/badge/v1.13.1-7cbbe9?label=version&labelColor=101315" />
     <img alt="Omarchy 4" src="https://img.shields.io/badge/Omarchy-4-7dca9e?labelColor=101315" />
     <img alt="PipeWire" src="https://img.shields.io/badge/PipeWire-filter--chain-74cad5?labelColor=101315" />
     <a href="https://github.com/T3lluz/omarchy-sonus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/T3lluz/omarchy-sonus/ci.yml?branch=main&label=ci&color=c59ee5&labelColor=101315" /></a>
@@ -43,7 +43,7 @@ omarchy plugin add https://github.com/T3lluz/omarchy-sonus.git --enable
 
 Sonus needs PipeWire with `pipewire-pulse`, which Omarchy ships, and uses its tools `pw-dump`, `pw-cli`, `wpctl` and `pactl`. The engine is Python 3 with the standard library only.
 
-The spectrum needs `cava` from Arch's extra repository. Install it yourself with `sudo pacman -S cava`, or press **Install** in Settings, which runs `pkexec pacman -S cava` and the shell asks for your password. If an update from Settings finds cava missing, the "Sonus updated" notification says the prompt is coming and Sonus asks once. Close the prompt and it won't ask again on its own. Without cava the panel works the same, minus the spectrum.
+The spectrum needs `cava` from Arch's extra repository. Install it yourself with `sudo pacman -S cava`, or press **Install** in Settings, which runs `/usr/bin/pkexec /usr/bin/pacman -S cava` and the shell asks for your password. Sonus calls both by their full paths, so nothing on your PATH can stand in for them. If an update from Settings finds cava missing, the "Sonus updated" notification says the prompt is coming and Sonus asks once. Close the prompt and it won't ask again on its own. Without cava the panel works the same, minus the spectrum.
 
 ## Use
 

@@ -608,44 +608,61 @@ class CavaTest(unittest.TestCase):
             cava.record(result, "1.12.0")
             self.assertTrue(cava.should_ask(True))
 
-    def _install(self, code, stderr=""):
-        tools = {"pacman": "/usr/bin/pacman", "pkexec": "/usr/bin/pkexec", "systemd-run": "/usr/bin/systemd-run"}
+    def _install(self, code, stderr="", systemd_run=True):
+        tools = {cava.PACMAN, cava.PKEXEC, cava.SYSTEMCTL} | ({cava.SYSTEMD_RUN} if systemd_run else set())
         runs = []
 
         def run(argv, **kwargs):
-            runs.append(argv)
-            if argv[0] == "systemd-run":
+            runs.append((argv, kwargs))
+            if argv[0] in (cava.SYSTEMD_RUN, cava.PKEXEC):
                 return subprocess.CompletedProcess(argv, code, "", stderr)
             return subprocess.CompletedProcess(argv, 0, "", "")
 
         with mock.patch.object(cava, "installed", return_value=False), \
                 mock.patch.object(cava, "running", return_value=False), \
-                mock.patch.object(cava.shutil, "which", side_effect=tools.get), \
+                mock.patch.object(cava, "_usable", side_effect=lambda path: path in tools), \
                 mock.patch.object(cava.subprocess, "run", side_effect=run):
-            return cava.install(), next(argv for argv in runs if argv[0] == "systemd-run")
+            result = cava.install()
+        first = cava.SYSTEMD_RUN if systemd_run else cava.PKEXEC
+        return (result, *next((argv, kwargs) for argv, kwargs in runs if argv[0] == first))
 
     def test_a_closed_prompt_says_so(self):
-        result, unit = self._install(126)
+        result, unit, _ = self._install(126)
         self.assertTrue(result.declined)
         self.assertEqual(result.message, "The password prompt was closed")
-        self.assertEqual(unit[-6:], ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "cava"])
+        self.assertEqual(unit[-6:], ["/usr/bin/pkexec", "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "cava"])
         self.assertIn("--wait", unit)
         self.assertIn("--pipe", unit)
 
+    def test_the_way_to_root_never_reads_the_users_path(self):
+        # A pacman planted early on PATH must not be the one pkexec runs.
+        with tempfile.TemporaryDirectory() as bad:
+            planted = Path(bad) / "pacman"
+            planted.write_text("#!/bin/sh\n")
+            planted.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{bad}:/usr/bin"}):
+                _, unit, _ = self._install(0)
+                _, direct, kwargs = self._install(0, systemd_run=False)
+        self.assertEqual(unit[0], "/usr/bin/systemd-run")
+        self.assertIn("--setenv=PATH=/usr/bin", unit)
+        self.assertFalse(any(bad in arg for arg in unit))
+        self.assertEqual(direct[:2], ["/usr/bin/pkexec", "/usr/bin/pacman"])
+        self.assertEqual(kwargs["env"]["PATH"], "/usr/bin")
+
     def test_no_agent_is_told_apart(self):
-        result, _ = self._install(127, "Error executing command as another user: No authentication agent found.")
+        result, _, _ = self._install(127, "Error executing command as another user: No authentication agent found.")
         self.assertTrue(result.no_agent)
         self.assertFalse(result.declined)
 
     def test_a_pacman_failure_says_what_to_do(self):
-        result, _ = self._install(1)
+        result, _, _ = self._install(1)
         self.assertTrue(result.prompted)
         self.assertEqual(result.message,
                          "pacman could not install cava. Update the system (omarchy update) and try again")
 
     def test_without_pacman_it_asks_for_a_hand(self):
         with mock.patch.object(cava, "installed", return_value=False), \
-                mock.patch.object(cava.shutil, "which", return_value=None):
+                mock.patch.object(cava, "_usable", return_value=False):
             result = cava.install()
         self.assertEqual(result.message, "Install cava with your package manager")
         self.assertFalse(result.prompted)

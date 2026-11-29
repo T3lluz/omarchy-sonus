@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.t3lluz.sonus",
   "name": "Sonus",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "author": "fredde",
   "license": "MIT",
   "description": "PipeWire mixer in the bar: output and input pickers, Game, Chat, Media and Aux channels you drag apps between, and a 10-band EQ kept per output device.",
